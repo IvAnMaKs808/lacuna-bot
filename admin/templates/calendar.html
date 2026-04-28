@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ title_label }} · LACUNA{% endblock %}
+{% block content %}
+<section class="calendar-page">
+  <header class="page-head">
+    <a class="month-nav" href="/calendar/{{ prev_year }}/{{ prev_month }}" aria-label="назад">‹</a>
+    <h1>{{ title_label }}</h1>
+    <a class="month-nav" href="/calendar/{{ next_year }}/{{ next_month }}" aria-label="вперёд">›</a>
+  </header>
+
+  <div class="legend">
+    <span class="lg-dot lg-today"></span> сегодня
+    <span class="lg-dot lg-busy"></span> есть записи
+    <span class="lg-dot lg-off"></span> выходной
+  </div>
+
+  <table class="cal">
+    <thead>
+      <tr>
+        {% for w in weekdays_short %}<th>{{ w }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for week in weeks %}
+      <tr>
+        {% for d in week %}
+          {% if d is none %}
+            <td class="cal-cell empty"></td>
+          {% else %}
+            <td class="cal-cell{% if d.is_today %} today{% endif %}{% if d.is_past %} past{% endif %}{% if d.is_off %} off{% endif %}{% if d.is_sunday %} sunday{% endif %}{% if d.n_bookings %} busy{% endif %}">
+              <a href="/day/{{ d.iso }}">
+                <span class="cal-day">{{ d.day }}</span>
+                {% if d.is_off %}
+                  <span class="cal-tag tag-off">выходной</span>
+                {% elif d.n_bookings %}
+                  <span class="cal-tag tag-busy">{{ d.n_bookings }}</span>
+                {% elif d.is_sunday %}
+                  <span class="cal-tag tag-sunday">по записи</span>
+                {% endif %}
+              </a>
+            </td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

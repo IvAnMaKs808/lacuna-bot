@@ -1,11 +1,14 @@
 [project]
 name = "lacuna-bot"
-version = "0.3.1"
-description = "LACUNA Studio Telegram booking bot"
+version = "0.4.0"
+description = "LACUNA Studio Telegram booking bot + admin panel"
 requires-python = ">=3.11"
 dependencies = [
     "aiogram==3.13.1",
     "APScheduler==3.10.4",
-    "fastapi[standard]>=0.115",
+    "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
+    "Jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "itsdangerous>=2.1",
 ]

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}{{ human_date }} · LACUNA{% endblock %}
+{% block content %}
+<section class="day-page">
+  <header class="page-head">
+    <a class="month-nav" href="/calendar/{{ back_year }}/{{ back_month }}" aria-label="к календарю">‹</a>
+    <h1>{{ human_date }}</h1>
+    <span style="width:2.6rem"></span>
+  </header>
+
+  {% if is_off %}
+    <div class="banner banner-off">
+      <strong>Этот день — выходной.</strong>
+      Клиенты не увидят его в боте.
+      <form method="post" action="/day/{{ date_iso }}/toggle-off" class="inline">
+        <button class="btn btn-ghost" type="submit">↻ Сделать рабочим</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="row-actions">
+      <form method="post" action="/day/{{ date_iso }}/toggle-off" class="inline">
+        <input type="text" name="reason" placeholder="причина (отпуск, болезнь…)" maxlength="60">
+        <button class="btn" type="submit">⛌ Сделать выходным</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if not is_off %}
+  <h2>Расписание</h2>
+  <div class="timeline">
+    {% for slot in timeline %}
+      {% set is_first_busy = loop.index0 > 0 and slot.status == "booked" and timeline[loop.index0-1].status == "booked" and timeline[loop.index0-1].data and slot.data and timeline[loop.index0-1].data.id == slot.data.id %}
+      <div class="slot slot-{{ slot.status }}{% if is_first_busy %} continuation{% endif %}">
+        <div class="slot-time">{{ slot.time }}</div>
+        <div class="slot-label">
+          {% if slot.status == "booked" and not is_first_busy %}
+            <strong>{{ slot.data.user_name }}</strong>
+            · {{ services[slot.data.service_key].emoji }} {{ services[slot.data.service_key].title }}
+            ({{ services[slot.data.service_key].duration }} мин)
+            <div class="slot-meta">📞 <a href="tel:{{ slot.data.user_phone }}">{{ slot.data.user_phone }}</a></div>
+          {% elif slot.status == "blocked" and (loop.index0 == 0 or timeline[loop.index0-1].status != "blocked" or timeline[loop.index0-1].data.id != slot.data.id) %}
+            <span class="muted">{{ slot.label }}</span>
+          {% elif slot.status == "free" %}
+            <span class="muted">{{ slot.label }}</span>
+          {% endif %}
+        </div>
+        <div class="slot-actions">
+          {% if slot.status == "booked" and not is_first_busy %}
+            <form method="post" action="/booking/{{ slot.data.id }}/cancel" class="inline" onsubmit="return confirm('Отменить эту запись?');">
+              <input type="hidden" name="date_iso" value="{{ date_iso }}">
+              <button type="submit" class="btn-tiny btn-danger">отменить</button>
+            </form>
+          {% elif slot.status == "blocked" and (loop.index0 == 0 or timeline[loop.index0-1].status != "blocked" or timeline[loop.index0-1].data.id != slot.data.id) %}
+            <form method="post" action="/block/{{ slot.data.id }}/delete" class="inline" onsubmit="return confirm('Снять блокировку?');">
+              <input type="hidden" name="date_iso" value="{{ date_iso }}">
+              <button type="submit" class="btn-tiny btn-ghost">снять</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <h2>Заблочить промежуток</h2>
+  <form method="post" action="/day/{{ date_iso }}/block" class="form-grid">
+    <label>с
+      <input type="time" name="start_time" required>
+    </label>
+    <label>до
+      <input type="time" name="end_time" required>
+    </label>
+    <label class="grow">причина (необязательно)
+      <input type="text" name="reason" placeholder="обед, личное…" maxlength="60">
+    </label>
+    <button class="btn" type="submit">Заблочить</button>
+  </form>
+
+  <h2>Добавить запись вручную</h2>
+  <p class="hint">Если клиент позвонил по телефону — добавь его в расписание здесь.</p>
+  <form method="post" action="/day/{{ date_iso }}/manual" class="form-grid">
+    <label>время
+      <input type="time" name="time" required>
+    </label>
+    <label class="grow">услуга
+      <select name="service_key" required>
+        {% for key, s in services.items() %}
+          <option value="{{ key }}">{{ s.emoji }} {{ s.title }} · {{ s.duration }} мин · {{ s.price }} ₽</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="grow">имя
+      <input type="text" name="name" required maxlength="80">
+    </label>
+    <label class="grow">телефон
+      <input type="tel" name="phone" required maxlength="32" placeholder="+79991234567">
+    </label>
+    <button class="btn" type="submit">+ Добавить запись</button>
+  </form>
+  {% endif %}
+
+  {% if cancelled %}
+  <h2>Отменённые</h2>
+  <ul class="cancelled-list">
+    {% for c in cancelled %}
+      <li>
+        <span>{{ c.time }}</span>
+        · {{ services[c.service_key].title if services[c.service_key] else c.service_key }}
+        · {{ c.user_name }}
+      </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

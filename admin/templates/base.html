@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<title>{% block title %}LACUNA · админ{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>💅</text></svg>">
+</head>
+<body>
+{% if request.session.get("authed") %}
+<header class="topbar">
+  <a class="brand" href="/">LACUNA · админ</a>
+  <nav>
+    {% set today = today_date() %}
+    <a href="/calendar/{{ today.year }}/{{ today.month }}">Календарь</a>
+    <a href="/logout">Выйти</a>
+  </nav>
+</header>
+{% endif %}
+<main>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
