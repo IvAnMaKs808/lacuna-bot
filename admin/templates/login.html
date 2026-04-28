@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Вход · LACUNA{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-emoji">💅</div>
+    <h1>LACUNA</h1>
+    <div class="login-sub">Панель мастера</div>
+    {% if error %}
+      <div class="login-error">Неверный пароль</div>
+    {% endif %}
+    <form method="post" action="/login" autocomplete="off">
+      <input type="password" name="password" placeholder="Пароль" autofocus required>
+      <button type="submit">Войти</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

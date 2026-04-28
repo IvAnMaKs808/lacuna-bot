@@ -130,6 +130,56 @@ def db_init() -> None:
                 value TEXT
             )
         """)
+        # Дни, в которые мастер не работает (отпуск, личное)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS day_offs (
+                date       TEXT PRIMARY KEY,    -- YYYY-MM-DD
+                reason     TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        # Заблокированные промежутки внутри рабочего дня (обед, личное)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS time_blocks (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                date       TEXT NOT NULL,       -- YYYY-MM-DD
+                start_time TEXT NOT NULL,       -- HH:MM
+                end_time   TEXT NOT NULL,       -- HH:MM
+                reason     TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_time_blocks_date ON time_blocks(date)"
+        )
+
+
+def day_is_off(date_iso: str) -> bool:
+    with db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM day_offs WHERE date=?", (date_iso,)
+        ).fetchone()
+    return row is not None
+
+
+def time_blocked(date_iso: str, time_hhmm: str, duration_min: int) -> bool:
+    """Проверяет, пересекается ли слот с time_blocks на эту дату."""
+    new_start = datetime.fromisoformat(f"{date_iso}T{time_hhmm}:00")
+    new_end = new_start + timedelta(minutes=duration_min)
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT start_time, end_time FROM time_blocks WHERE date=?",
+            (date_iso,),
+        ).fetchall()
+    base = datetime.fromisoformat(date_iso).date()
+    for r in rows:
+        bh, bm = (int(x) for x in r["start_time"].split(":"))
+        eh, em = (int(x) for x in r["end_time"].split(":"))
+        b_start = datetime.combine(base, dtime(bh, bm))
+        b_end = datetime.combine(base, dtime(eh, em))
+        if b_start < new_end and new_start < b_end:
+            return True
+    return False
 
 
 def get_setting(key: str) -> Optional[str]:
@@ -200,10 +250,13 @@ def cancel_booking(booking_id: int, user_id: int) -> bool:
 
 
 def slot_taken(date_iso: str, time_hhmm: str, duration_min: int) -> bool:
-    """Простейшая проверка пересечений: считаем, что мастер один.
-
-    Слот занят, если уже есть запись, чьи окна пересекаются.
+    """Слот занят, если: (1) день — выходной, (2) пересекает существующую запись,
+    (3) пересекает админский time_block.
     """
+    if day_is_off(date_iso):
+        return True
+    if time_blocked(date_iso, time_hhmm, duration_min):
+        return True
     new_start = datetime.fromisoformat(f"{date_iso}T{time_hhmm}:00")
     new_end = new_start + timedelta(minutes=duration_min)
     with db() as conn:
@@ -264,18 +317,24 @@ def kb_dates() -> InlineKeyboardMarkup:
     today = datetime.now().date()
     weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
     rows, current = [], []
-    for i in range(7):
+    # Берём окно из 14 дней, чтобы при отпуске мастера не упереться в пустоту
+    for i in range(14):
         d = today + timedelta(days=i)
-        # Воскресенье — только по предзаписи, не показываем в расписании
         if d.weekday() == 6:
+            continue
+        if day_is_off(d.isoformat()):
             continue
         label = f"{d.day:02d}.{d.month:02d} ({weekdays[d.weekday()]})"
         current.append(InlineKeyboardButton(text=label, callback_data=f"date:{d.isoformat()}"))
         if len(current) == 3:
             rows.append(current)
             current = []
+        if len(rows) >= 4:
+            break
     if current:
         rows.append(current)
+    if not rows:
+        rows.append([InlineKeyboardButton(text="✗ Ближайших окон нет", callback_data="home")])
     rows.append([InlineKeyboardButton(text="← Назад", callback_data="book")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
